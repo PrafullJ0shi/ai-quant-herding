@@ -91,4 +91,8 @@ Otherwise the page and README say plainly that it does not beat the baselines.
 
 ## Change log
 
-(none)
+- 6 Dec 2026, 02:50 IST, clarification after the run, no rule changed: strategy equity is measured
+  until the last trade entered by 2026-11-17 has exited (2026-11-25), so open positions are not
+  cut off; buy-and-hold ends at the 2026-11-17 close. The walk-forward classification scores
+  (AUC, hit rate) for the test period were printed in the same run as the development scores,
+  before the test backtest; nothing was tuned on them.

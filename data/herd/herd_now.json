@@ -1,0 +1,18 @@
+{
+ "exported_at_utc": "2026-12-05T20:58:40Z",
+ "source_built_at_ist": "06 Dec, 02:09 IST",
+ "coins": {
+  "HYPE": {
+   "p_long": 0.446,
+   "holders": 65,
+   "long": 29,
+   "short": 36
+  },
+  "SOL": {
+   "p_long": 0.304,
+   "holders": 23,
+   "long": 7,
+   "short": 16
+  }
+ }
+}
