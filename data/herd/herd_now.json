@@ -1,6 +1,6 @@
 {
- "exported_at_utc": "2026-12-05T20:58:40Z",
- "source_built_at_ist": "06 Dec, 02:09 IST",
+ "exported_at_utc": "2026-12-05T21:18:43Z",
+ "source_built_at_ist": "06 Dec, 02:26 IST",
  "coins": {
   "HYPE": {
    "p_long": 0.446,
@@ -13,6 +13,24 @@
    "holders": 23,
    "long": 7,
    "short": 16
+  }
+ },
+ "ttwatch_24h": {
+  "events_total": 25528,
+  "first_ist": "03 Dec, 20:19 IST",
+  "last_ist": "06 Dec, 02:44 IST",
+  "tiers": "good + verified",
+  "coins": {
+   "HYPE": {
+    "opens_adds_24h": 1692,
+    "long_usd": 177180456,
+    "short_usd": 334444111
+   },
+   "SOL": {
+    "opens_adds_24h": 796,
+    "long_usd": 23546955,
+    "short_usd": 112650629
+   }
   }
  }
 }

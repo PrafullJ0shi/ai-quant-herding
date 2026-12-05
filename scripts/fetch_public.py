@@ -41,6 +41,36 @@ def hyperliquid(coin: str):
     return get("https://api.hyperliquid.xyz/info", {"type": "candleSnapshot", "req": {"coin": coin, "interval": "1d", "startTime": now - 5000 * DAY, "endTime": now}})
 
 
+def binance_funding(sym: str):
+    out, t = [], 1_560_000_000_000
+    while True:
+        rows = get(f"https://fapi.binance.com/fapi/v1/fundingRate?symbol={sym}&startTime={t}&limit=1000")
+        if not rows:
+            break
+        out += [[int(r["fundingTime"]), float(r["fundingRate"])] for r in rows]
+        t = int(rows[-1]["fundingTime"]) + 1
+        if len(rows) < 1000:
+            break
+        time.sleep(0.3)
+    return out
+
+
+def hl_funding(coin: str, start_ms: int):
+    out, t = [], start_ms
+    now = int(time.time() * 1000)
+    while t < now:
+        rows = get("https://api.hyperliquid.xyz/info", {"type": "fundingHistory", "coin": coin, "startTime": t})
+        if not rows:
+            break
+        out += [[int(r["time"]), float(r["fundingRate"])] for r in rows]
+        nt = int(rows[-1]["time"]) + 1
+        if nt <= t or len(rows) < 2:
+            break
+        t = nt
+        time.sleep(0.4)
+    return out
+
+
 def main():
     (ROOT / "data/raw/binance").mkdir(parents=True, exist_ok=True)
     (ROOT / "data/raw/hyperliquid").mkdir(parents=True, exist_ok=True)
@@ -52,6 +82,13 @@ def main():
         rows = hyperliquid(c)
         (ROOT / f"data/raw/hyperliquid/hl_{c}.json").write_text(json.dumps(rows))
         print("HL", c, len(rows))
+    (ROOT / "data/raw/funding").mkdir(parents=True, exist_ok=True)
+    for c in ("BTC", "ETH", "SOL"):          # Binance USDT-M funding, every 8 hours, from 2019/2020
+        rows = binance_funding(f"{c}USDT")
+        (ROOT / f"data/raw/funding/bn_{c}.json").write_text(json.dumps(rows)); print("funding bn", c, len(rows))
+    for c in ("HYPE", "BTC", "ETH", "SOL"):  # Hyperliquid funding, hourly, from listing
+        rows = hl_funding(c, 1_683_000_000_000)
+        (ROOT / f"data/raw/funding/hl_{c}.json").write_text(json.dumps(rows)); print("funding hl", c, len(rows))
 
 
 if __name__ == "__main__":

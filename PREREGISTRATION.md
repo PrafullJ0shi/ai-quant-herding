@@ -96,3 +96,49 @@ Otherwise the page and README say plainly that it does not beat the baselines.
   cut off; buy-and-hold ends at the 2026-11-17 close. The walk-forward classification scores
   (AUC, hit rate) for the test period were printed in the same run as the development scores,
   before the test backtest; nothing was tuned on them.
+
+---
+
+# Addendum v2: more data (written 6 Dec 2026, 03:00 IST, before any v2 number was computed)
+
+**Status, stated up front:** the v1 test above has already been run and seen. Everything in v2 is
+therefore *exploratory*: it reuses the same test window, so even a pass would not count as a clean
+out-of-sample result. A clean verdict needs forward data after 2026-12-06.
+
+## Added data
+
+- Funding: Binance USDT-M funding (every 8 h, BTC/ETH/SOL from 2019/2020) and Hyperliquid
+  `fundingHistory` (hourly; HYPE from listing). Daily mean, scaled to an 8-hour rate.
+- Open interest: Hyperliquid hourly OI snapshots (from the herd-of-top-traders research sources),
+  last reading per UTC day, 2024-08-01 to 2026-07-31 only.
+- Herd-window features (HYPE, SOL, 2025-12-18 to 2026-11-17, point in time, from
+  herd-of-top-traders): persistent-tier long share, all-tracked long share, persistent and
+  verified size lean, top-ranked lean, 4 h herd flow (daily mean), 1 h order-flow imbalance
+  (daily mean), liquidation skew of the day.
+- ttwatch events (3 to 6 Dec 2026 only): too short for any test; shown on the page as context.
+
+## Added features (all known at the day-t close)
+
+- F (funding): daily funding, 7-day mean, 30-day percentile of daily funding, and the
+  crowd-crack crowding score = mean(2 x funding pct30 - 1, 2 x 1-day-return pct30 - 1).
+- O (open interest): 1-day and 7-day % change in OI (NaN outside the OI coverage).
+
+## Models
+
+- M0 = v1. M1 = M0 + F. M2 = M0 + F + O. Same pooled walk-forward, same fixed LightGBM params.
+- HW (herd-window model): HYPE + SOL only, M2 features + the herd-window features. Expanding
+  walk-forward inside the herd window: 30-day test blocks from 2026-03-18, 5-day embargo,
+  LightGBM 100 trees, 7 leaves, min 20 rows per leaf, learning rate 0.05, seed 7.
+
+## Strategies (same gate, exits, fees, baselines and pass rule as v1)
+
+- AQH-M1, AQH-M2: AI side from M1/M2 + Chronos, must agree with the herd lean (test window).
+- AQH-crowd: v1 signal, skipped when the crowding score is stretched in the trade's direction
+  (>= +0.5 for a long, <= -0.5 for a short), the crowd-crack fade logic used as a filter.
+- AQH-HW: HW P(up) side + Chronos side + herd lean all agree; window 2026-03-18 to 2026-11-17,
+  compared with v1 on the same sub-window.
+
+## "Helped" means
+
+Higher walk-forward AUC than M0 in the development period **and** higher test expectancy in R
+than v1 for the same exit variant. Anything else is reported as "did not help".
