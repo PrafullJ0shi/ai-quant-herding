@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Quant Herding: forecast and herd agreement, tested walk-forward</title>
+<meta name="description" content="A daily crypto rule that trades only when a Chronos-Bolt + LightGBM forecast and the Hyperliquid top-trader herd agree. Preregistered, walk-forward, out-of-sample results against buy-and-hold and random direction.">
+<meta name="color-scheme" content="light dark">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#FAF9F6;--ink:#1B1B1A;--muted:#5E5D58;--soft:#9C9A93;--rule:#DAD7CF;--accent:#1F4E8C;
+--serif:Newsreader,Georgia,'Times New Roman',serif;--mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root{--paper:#141516;--ink:#E9E7E2;--muted:#A6A39C;--soft:#6E6C67;--rule:#2F3134;--accent:#86AEE6}}
+*{box-sizing:border-box}
+html{background:var(--paper);color:var(--ink)}
+body{margin:0;font:16px/1.55 var(--serif);font-optical-sizing:auto}
+main{max-width:960px;margin:0 auto;padding:48px 24px 64px}
+.col{max-width:680px}
+header .eyebrow,.eyebrow{font:500 12px/1.4 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 12px}
+h1{font:500 34px/1.15 var(--serif);margin:0 0 16px}
+h2{font:500 26px/1.2 var(--serif);margin:0 0 16px}
+h3{font:600 20px/1.3 var(--serif);margin:32px 0 8px}
+p{margin:0 0 16px}
+section{border-top:1px solid var(--rule);padding-top:32px;margin-top:48px}
+.label{display:inline-block;font:500 12px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--ink);padding:8px 12px;margin:8px 0 24px}
+.abstract{font-size:20px;line-height:1.5}
+.verdict{border-left:3px solid var(--accent);padding:4px 0 4px 16px;margin:24px 0}
+figure{margin:24px 0 32px}
+figure .scroll{overflow-x:auto}
+figure svg{display:block;height:auto;max-width:100%}
+figcaption{font-size:14px;color:var(--muted);max-width:680px;margin-top:8px}
+figcaption b{color:var(--ink);font-weight:600}
+table.num{border-collapse:collapse;width:100%;font-size:14px;margin:16px 0 8px}
+.tw{overflow-x:auto}
+table.num th,table.num td{padding:8px 12px 8px 0;text-align:right;border-bottom:1px solid var(--rule);white-space:nowrap}
+table.num thead th{font:500 12px/1.3 var(--mono);color:var(--muted);text-transform:none;border-bottom:1px solid var(--ink);vertical-align:bottom;white-space:normal}
+table.num th[scope=row],table.num thead th:first-child{text-align:left;font:400 14px/1.4 var(--serif);color:var(--ink)}
+table.num thead th:first-child{font:500 12px/1.3 var(--mono);color:var(--muted)}
+table.num td{font-family:var(--mono);font-size:13px}
+table.num tr.focal th,table.num tr.focal td{color:var(--accent);font-weight:500}
+table.num td.focalc{color:var(--accent);font-weight:500}
+table.num td.plan{text-align:left;color:var(--muted);white-space:normal}
+.ci{color:var(--muted);font-size:12px}
+ul,ol{padding-left:20px;margin:0 0 16px}
+li{margin:0 0 8px}
+code{font:13px var(--mono)}
+a{color:var(--accent);text-underline-offset:2px}
+dl.facts{display:grid;grid-template-columns:200px 1fr;gap:8px 24px;font-size:15px;margin:16px 0}
+dl.facts dt{font:500 12px/1.6 var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+dl.facts dd{margin:0}
+footer{border-top:1px solid var(--rule);margin-top:64px;padding-top:16px;font-size:14px;color:var(--muted)}
+@media (max-width:640px){h1{font-size:26px}.abstract{font-size:16px}dl.facts{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<header class="col">
+<p class="eyebrow">Technical note · daily crypto · built 06 Dec 2026, 02:34 IST</p>
+<h1>AI Quant Herding: trade only when the forecast and the herd agree</h1>
+<span class="label">Paper / untested, not financial advice</span>
+<p class="abstract">A daily long/short rule for HYPE and SOL that opens a trade only when an AI forecast (zero-shot <code>amazon/chronos-bolt-small</code> plus a LightGBM classifier trained walk-forward) and the lean of Hyperliquid's persistent top traders point the same way. Rules were preregistered, the model never sees the day it predicts, and the headline numbers are out of sample.</p>
+<p class="verdict"><b>Result.</b> It does not beat the baselines. Neither exit variant passes any of the three preregistered checks. Over the test window (18 Dec 2025 to 17 Nov 2026) the half-off version made 35 trades at −0.13 R each and ended at $883; the full-size version made 34 trades at −0.11 R and ended at $905. Buy-and-hold of the same two coins ended at $1,733 (CAGR +82%, Sharpe 1.18). Against 200 random-direction runs on the same entry days, p = 0.90 (H) and 0.85 (N).</p>
+</header>
+
+<section>
+<h2>1. Out-of-sample result</h2>
+<figure><div class="scroll"><svg class="q" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" width="960" height="440" role="img" aria-labelledby="equity-title equity-desc"><title id="equity-title">Equity on $1,000, test period</title><desc id="equity-desc">Out-of-sample equity of AI Quant Herding (both exit variants) against buy-and-hold and the median random-direction run, HYPE and SOL, Dec 2025 to Nov 2026.</desc><defs><style>
+.q{--paper:#FAF9F6;--ink:#1B1B1A;--muted:#5E5D58;--soft:#9C9A93;--rule:#DAD7CF;--accent:#1F4E8C}
+@media (prefers-color-scheme:dark){.q{--paper:#141516;--ink:#E9E7E2;--muted:#A6A39C;--soft:#6E6C67;--rule:#2F3134;--accent:#86AEE6}}
+.q .bg{fill:var(--paper)}
+.q .serif{font-family:Newsreader,Georgia,'Times New Roman',serif}
+.q .mono{font-family:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace}
+.q .t12{font-size:12px}.q .t14{font-size:14px}.q .t16{font-size:16px}.q .t26{font-size:26px}.q .t34{font-size:34px}
+.q .ink{fill:var(--ink)}.q .muted{fill:var(--muted)}.q .soft{fill:var(--soft)}.q .acc{fill:var(--accent)}
+.q .grid{stroke:var(--rule);stroke-width:1}
+.q .axis{stroke:var(--muted);stroke-width:1}
+.q .l-acc{stroke:var(--accent);stroke-width:1.8;fill:none;stroke-linejoin:round}
+.q .l-ink{stroke:var(--ink);stroke-width:1.2;fill:none;stroke-linejoin:round}
+.q .l-muted{stroke:var(--muted);stroke-width:1.2;fill:none;stroke-dasharray:5,4}
+.q .l-soft{stroke:var(--soft);stroke-width:1.2;fill:none;stroke-dasharray:2,3}
+.q .band1{fill:var(--soft);opacity:.22}.q .band2{fill:var(--soft);opacity:.38}
+.q .node{fill:var(--paper);stroke:var(--ink);stroke-width:1}
+.q .node-acc{fill:var(--paper);stroke:var(--accent);stroke-width:1.8}
+.q .mask{fill:var(--paper)}
+.q .conn{stroke:var(--muted);stroke-width:1.2;fill:none}
+.q .conn-acc{stroke:var(--accent);stroke-width:1.6;fill:none}
+.q .w600{font-weight:600}.q .w500{font-weight:500}
+</style><marker id="equity-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9" fill="none" stroke="var(--muted)" stroke-width="1.4"/></marker><marker id="equity-arra" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9" fill="none" stroke="var(--accent)" stroke-width="1.6"/></marker></defs><rect class="bg" width="960" height="440"/><line class="grid" x1="72" x2="936" y1="352.0" y2="352.0"/><text class="mono t12 muted" x="64" y="356.0" text-anchor="end">$800</text><line class="grid" x1="72" x2="936" y1="311.5" y2="311.5"/><text class="mono t12 muted" x="64" y="315.5" text-anchor="end">$1,000</text><line class="grid" x1="72" x2="936" y1="271.0" y2="271.0"/><text class="mono t12 muted" x="64" y="275.0" text-anchor="end">$1,200</text><line class="grid" x1="72" x2="936" y1="230.5" y2="230.5"/><text class="mono t12 muted" x="64" y="234.5" text-anchor="end">$1,400</text><line class="grid" x1="72" x2="936" y1="190.0" y2="190.0"/><text class="mono t12 muted" x="64" y="194.0" text-anchor="end">$1,600</text><line class="grid" x1="72" x2="936" y1="149.5" y2="149.5"/><text class="mono t12 muted" x="64" y="153.5" text-anchor="end">$1,800</text><line class="grid" x1="72" x2="936" y1="109.0" y2="109.0"/><text class="mono t12 muted" x="64" y="113.0" text-anchor="end">$2,000</text><line class="grid" x1="72" x2="936" y1="68.5" y2="68.5"/><text class="mono t12 muted" x="64" y="72.5" text-anchor="end">$2,200</text><line class="grid" x1="72" x2="936" y1="28.0" y2="28.0"/><text class="mono t12 muted" x="64" y="32.0" text-anchor="end">$2,400</text><line class="axis" x1="72" x2="72" y1="28" y2="352"/><line class="axis" x1="99.7" x2="99.7" y1="352" y2="356"/><text class="mono t12 muted" x="99.7" y="372" text-anchor="middle">Jan 2026</text><line class="axis" x1="177.8" x2="177.8" y1="352" y2="356"/><text class="mono t12 muted" x="177.8" y="372" text-anchor="middle">Feb</text><line class="axis" x1="248.3" x2="248.3" y1="352" y2="356"/><text class="mono t12 muted" x="248.3" y="372" text-anchor="middle">Mar</text><line class="axis" x1="326.4" x2="326.4" y1="352" y2="356"/><text class="mono t12 muted" x="326.4" y="372" text-anchor="middle">Apr</text><line class="axis" x1="402.0" x2="402.0" y1="352" y2="356"/><text class="mono t12 muted" x="402.0" y="372" text-anchor="middle">May</text><line class="axis" x1="480.1" x2="480.1" y1="352" y2="356"/><text class="mono t12 muted" x="480.1" y="372" text-anchor="middle">Jun</text><line class="axis" x1="555.6" x2="555.6" y1="352" y2="356"/><text class="mono t12 muted" x="555.6" y="372" text-anchor="middle">Jul</text><line class="axis" x1="633.7" x2="633.7" y1="352" y2="356"/><text class="mono t12 muted" x="633.7" y="372" text-anchor="middle">Aug</text><line class="axis" x1="711.8" x2="711.8" y1="352" y2="356"/><text class="mono t12 muted" x="711.8" y="372" text-anchor="middle">Sep</text><line class="axis" x1="787.4" x2="787.4" y1="352" y2="356"/><text class="mono t12 muted" x="787.4" y="372" text-anchor="middle">Oct</text><line class="axis" x1="865.5" x2="865.5" y1="352" y2="356"/><text class="mono t12 muted" x="865.5" y="372" text-anchor="middle">Nov</text><line class="axis" x1="72" x2="936" y1="311.5" y2="311.5" stroke-dasharray="1,0"/><polyline class="l-soft" points="72.0,310.3 89.6,311.0 107.3,311.0 124.9,311.0 142.5,311.0 160.2,311.0 177.8,311.0 195.4,316.1 213.1,316.1 230.7,316.1 248.3,316.1 266.0,316.1 283.6,316.1 301.2,317.6 318.9,316.9 336.5,319.7 354.1,318.9 371.8,315.0 389.4,316.1 407.0,315.1 424.7,312.6 442.3,309.0 459.9,309.5 477.6,309.8 495.2,294.2 512.8,298.5 530.4,300.7 548.1,302.5 565.7,295.5 583.3,294.1 601.0,300.6 618.6,296.8 636.2,299.9 653.9,301.5 671.5,301.5 689.1,301.5 706.8,301.3 724.4,303.1 742.0,308.9 759.7,312.4 777.3,310.8 794.9,312.3 812.6,313.5 830.2,312.0 847.8,312.0 865.5,312.0 883.1,310.7 900.7,311.8 918.4,311.7 936.0,311.7 925.9,311.7"/><polyline class="l-muted" points="72.0,307.9 89.6,306.3 107.3,292.8 124.9,298.4 142.5,299.7 160.2,324.6 177.8,304.9 195.4,308.5 213.1,316.4 230.7,326.1 248.3,315.0 266.0,320.2 283.6,284.2 301.2,284.7 318.9,290.9 336.5,294.4 354.1,278.2 371.8,277.3 389.4,267.1 407.0,273.3 424.7,257.0 442.3,255.2 459.9,184.6 477.6,148.4 495.2,212.4 512.8,191.2 530.4,177.9 548.1,201.6 565.7,152.1 583.3,172.7 601.0,198.7 618.6,204.6 636.2,236.4 653.9,228.8 671.5,216.7 689.1,95.1 706.8,99.8 724.4,63.0 742.0,113.1 759.7,35.2 777.3,34.7 794.9,39.7 812.6,64.4 830.2,102.7 847.8,115.6 865.5,73.2 883.1,135.2 900.7,172.8 918.4,163.0 905.8,163.0"/><polyline class="l-ink" points="72.0,310.3 89.6,311.0 107.3,311.0 124.9,311.0 142.5,311.0 160.2,311.0 177.8,311.0 195.4,316.1 213.1,316.1 230.7,316.1 248.3,316.1 266.0,316.1 283.6,316.1 301.2,317.6 318.9,316.9 336.5,317.3 354.1,318.1 371.8,313.5 389.4,315.7 407.0,314.8 424.7,312.0 442.3,317.1 459.9,317.1 477.6,316.8 495.2,329.8 512.8,325.5 530.4,326.2 548.1,328.1 565.7,320.6 583.3,322.1 601.0,325.9 618.6,325.5 636.2,331.5 653.9,329.9 671.5,329.9 689.1,329.9 706.8,327.9 724.4,322.6 742.0,330.1 759.7,320.1 777.3,318.5 794.9,317.1 812.6,316.0 830.2,324.6 847.8,324.6 865.5,324.6 883.1,325.8 900.7,329.9 918.4,330.7 936.0,330.7 925.9,330.7"/><polyline class="l-acc" points="72.0,310.3 89.6,311.0 107.3,311.0 124.9,311.0 142.5,311.0 160.2,311.0 177.8,311.0 195.4,316.1 213.1,316.1 230.7,316.1 248.3,316.1 266.0,316.1 283.6,316.1 301.2,317.6 318.9,316.9 336.5,317.3 354.1,318.1 371.8,314.2 389.4,315.3 407.0,314.3 424.7,311.7 442.3,316.9 459.9,316.9 477.6,316.6 495.2,329.6 512.8,326.3 530.4,327.7 548.1,329.5 565.7,322.5 583.3,324.0 601.0,327.8 618.6,327.2 636.2,333.7 653.9,333.7 671.5,333.7 689.1,333.7 706.8,331.8 724.4,326.1 742.0,333.7 759.7,325.4 777.3,323.9 794.9,322.4 812.6,321.3 830.2,329.9 847.8,329.9 865.5,329.9 883.1,331.1 900.7,335.2 918.4,335.1 936.0,335.1 925.9,335.1"/><line class="l-acc" x1="72" x2="96" y1="400" y2="400"/><text class="serif t14 ink" x="104" y="404">AQH, half-off (H) · $883</text><line class="l-ink" x1="504" x2="528" y1="400" y2="400"/><text class="serif t14 ink" x="536" y="404">AQH, full size (N) · $905</text><line class="l-muted" x1="72" x2="96" y1="422" y2="422"/><text class="serif t14 ink" x="104" y="426">Buy-and-hold · $1,733</text><line class="l-soft" x1="504" x2="528" y1="422" y2="422"/><text class="serif t14 ink" x="536" y="426">Random direction, median · $999</text></svg></div>
+<figcaption><b>Figure 1.</b> Equity of a $1,000 account risking $25 per trade, test window only, profit and loss of HYPE and SOL summed. Buy-and-hold puts the whole $1,000 in the two coins, so it carries far more risk than a $25-per-trade rule; it is the benchmark the preregistration named, not a like-for-like risk match.</figcaption></figure>
+<div class="tw"><table class="num"><thead><tr><th scope="col">Strategy (out of sample)</th><th>CAGR</th><th>Sharpe</th><th>Max DD</th><th>Win</th><th>Expectancy R <span class="ci">[95% CI]</span></th><th>Trades</th><th>End</th></tr></thead><tbody><tr class="focal"><th scope="row">AI Quant Herding, half-off (H)</th><td>−12.4%</td><td>−0.97</td><td>−13.8%</td><td>51%</td><td>−0.13 <span class="ci">[−0.35, 0.09]</span></td><td>35</td><td>$883</td></tr><tr class=""><th scope="row">AI Quant Herding, full size (N)</th><td>−10.1%</td><td>−0.70</td><td>−11.2%</td><td>50%</td><td>−0.11 <span class="ci">[−0.34, 0.14]</span></td><td>34</td><td>$905</td></tr><tr class=""><th scope="row">Buy-and-hold, HYPE + SOL</th><td>+82.1%</td><td>1.18</td><td>−35.2%</td><td>—</td><td>—</td><td>—</td><td>$1,733</td></tr><tr class=""><th scope="row">Random direction, median of 200 (H exits)</th><td>−0.1%</td><td>0.04</td><td>−9.6%</td><td>—</td><td>—</td><td>—</td><td>$999</td></tr><tr class=""><th scope="row">Ablation: AI only, no herd gate (N)</th><td>+3.2%</td><td>0.25</td><td>−32.2%</td><td>50%</td><td>+0.01 <span class="ci">[−0.16, 0.19]</span></td><td>106</td><td>$1,030</td></tr><tr class=""><th scope="row">Ablation: herd only, no AI (N)</th><td>−38.0%</td><td>−1.81</td><td>−38.3%</td><td>39%</td><td>−0.20 <span class="ci">[−0.38, −0.01]</span></td><td>72</td><td>$639</td></tr></tbody></table></div>
+<p class="col" style="font-size:14px;color:var(--muted)">CAGR and Sharpe from daily equity (√365). Expectancy in R = net P&amp;L ÷ $25, with a 2,000-resample bootstrap interval. Fees 0.045% per side; no funding or slippage. Strategy equity runs to 25 Nov 2026 so trades entered by 17 Nov can exit.</p>
+<div class="col">
+<h3>What the ablations say</h3>
+<p>The herd lean on its own lost money (72 trades, −0.20 R each, N exits). The AI side on its own was close to flat (106 trades, +0.01 R). Requiring agreement cut the trade count but did not turn either into an edge. The herd was mostly long in this window, so 97% of AQH trades were longs; so the test is mostly a test of going long HYPE and SOL when the herd was already long.</p>
+<p>Half-off at T1 versus holding full size: on these daily bars the full-size version did slightly better again, as in the earlier daily lab. Daily bars cannot settle this; the engine cannot see the order of moves inside a day.</p>
+</div>
+</section>
+
+<section>
+<h2>2. Adding more data (v2, exploratory)</h2>
+<div class="col">
+<p>After the v1 test, more inputs were added under a second preregistration: Binance and Hyperliquid funding, Hyperliquid open interest, the crowd-crack crowding score, and eight herd-window features (persistent and all-tracked long share, size leans, top-ranked lean, 4-hour herd flow, order-flow imbalance, liquidation skew). <b>The v1 test window had already been seen</b>, so none of this counts as a clean out-of-sample result.</p>
+</div>
+<div class="tw"><table class="num"><thead><tr><th scope="col">Variant</th><th>AUC dev</th><th>AUC test (HYPE, SOL)</th><th>Trades H</th><th>Exp. R, H</th><th>Trades N</th><th>Exp. R, N</th><th>Random p (N)</th><th>Pass rule</th></tr></thead><tbody><tr><th scope="row">v1 (base + Chronos)</th><td>0.492</td><td>0.557</td><td>35</td><td>−0.13</td><td>34</td><td>−0.11</td><td>0.85</td><td>no</td></tr><tr><th scope="row">+ funding</th><td>0.491</td><td>0.547</td><td>37</td><td>−0.20</td><td>36</td><td>−0.19</td><td>0.96</td><td>no</td></tr><tr><th scope="row">+ funding + open interest</th><td>0.490</td><td>0.536</td><td>39</td><td>−0.16</td><td>38</td><td>−0.14</td><td>0.90</td><td>no</td></tr><tr><th scope="row">v1 + crowd-crack filter</th><td>—</td><td>—</td><td>34</td><td>−0.11</td><td>33</td><td>−0.10</td><td>0.84</td><td>no</td></tr><tr><th scope="row">v1, Mar to Nov 2026 only</th><td>—</td><td>0.572</td><td>33</td><td>−0.11</td><td>32</td><td>−0.09</td><td>0.75</td><td>no</td></tr><tr><th scope="row">herd-window model, Mar to Nov 2026</th><td>—</td><td>0.444</td><td>35</td><td>−0.19</td><td>33</td><td>−0.15</td><td>0.88</td><td>no</td></tr></tbody></table></div>
+<div class="col"><p><b>Which added data helped?</b> Funding: no (development AUC 0.491 vs 0.492, and lower test expectancy). Open interest: no. Herd-window model: no; its out-of-sample AUC was 0.444, worse than a coin flip, on about 470 rows (strongest inputs: sma50_slope10, atr_pctile, chr_spread5, c_sma200). The crowd-crack filter met the preregistered "helped" test, but only by removing one losing trade; it is still negative and not meaningful. ttwatch events cover only 3 to 6 Dec 2026, too short to test, so they appear only as context below.</p></div>
+</section>
+
+<section>
+<h2>3. Current state</h2>
+<div class="col"><p>Decisions use the close of 2026-12-04 (00:00 UTC, 05:30 IST the next day). The herd column is the live persistent-tier reading from Herd of Top Traders. BTC and ETH have no herd history, so they get a forecast but no signal.</p></div>
+<figure><div class="scroll"><svg class="q" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" width="960" height="300" role="img" aria-labelledby="forecast-title forecast-desc"><title id="forecast-title">Chronos-Bolt 5-day forecast per coin</title><desc id="forecast-desc">Last 30 daily closes and the zero-shot Chronos-Bolt quantile forecast for the next five days for BTC, ETH, SOL and HYPE.</desc><defs><style>
+.q{--paper:#FAF9F6;--ink:#1B1B1A;--muted:#5E5D58;--soft:#9C9A93;--rule:#DAD7CF;--accent:#1F4E8C}
+@media (prefers-color-scheme:dark){.q{--paper:#141516;--ink:#E9E7E2;--muted:#A6A39C;--soft:#6E6C67;--rule:#2F3134;--accent:#86AEE6}}
+.q .bg{fill:var(--paper)}
+.q .serif{font-family:Newsreader,Georgia,'Times New Roman',serif}
+.q .mono{font-family:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace}
+.q .t12{font-size:12px}.q .t14{font-size:14px}.q .t16{font-size:16px}.q .t26{font-size:26px}.q .t34{font-size:34px}
+.q .ink{fill:var(--ink)}.q .muted{fill:var(--muted)}.q .soft{fill:var(--soft)}.q .acc{fill:var(--accent)}
+.q .grid{stroke:var(--rule);stroke-width:1}
+.q .axis{stroke:var(--muted);stroke-width:1}
+.q .l-acc{stroke:var(--accent);stroke-width:1.8;fill:none;stroke-linejoin:round}
+.q .l-ink{stroke:var(--ink);stroke-width:1.2;fill:none;stroke-linejoin:round}
+.q .l-muted{stroke:var(--muted);stroke-width:1.2;fill:none;stroke-dasharray:5,4}
+.q .l-soft{stroke:var(--soft);stroke-width:1.2;fill:none;stroke-dasharray:2,3}
+.q .band1{fill:var(--soft);opacity:.22}.q .band2{fill:var(--soft);opacity:.38}
+.q .node{fill:var(--paper);stroke:var(--ink);stroke-width:1}
+.q .node-acc{fill:var(--paper);stroke:var(--accent);stroke-width:1.8}
+.q .mask{fill:var(--paper)}
+.q .conn{stroke:var(--muted);stroke-width:1.2;fill:none}
+.q .conn-acc{stroke:var(--accent);stroke-width:1.6;fill:none}
+.q .w600{font-weight:600}.q .w500{font-weight:500}
+</style><marker id="forecast-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9" fill="none" stroke="var(--muted)" stroke-width="1.4"/></marker><marker id="forecast-arra" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9" fill="none" stroke="var(--accent)" stroke-width="1.6"/></marker></defs><rect class="bg" width="960" height="300"/><text class="serif t16 ink w600" x="24" y="24">BTC</text><text class="mono t12 muted" x="24" y="42">close 45,500.00</text><text class="mono t12 acc" x="240" y="42" text-anchor="end">5d −3.6%</text><line class="grid" x1="24" x2="240" y1="236" y2="236"/><line class="grid" x1="165.5" x2="165.5" y1="56" y2="236"/><polygon class="band1" points="165.5,168.9 180.4,146.1 195.3,142.6 210.2,141.3 225.1,141.7 240.0,141.2 240.0,223.6 225.1,219.3 210.2,215.6 195.3,211.4 180.4,204.4 165.5,168.9"/><polygon class="band2" points="165.5,168.9 180.4,162.0 195.3,160.4 210.2,159.5 225.1,160.9 240.0,161.9 240.0,193.9 225.1,191.1 210.2,188.9 195.3,187.6 180.4,184.9 165.5,168.9"/><polyline class="l-ink" points="24.0,68.4 31.4,70.8 38.9,70.5 46.3,80.0 53.8,85.4 61.2,100.8 68.7,94.4 76.1,89.1 83.6,89.1 91.0,96.3 98.5,93.2 105.9,92.6 113.4,95.9 120.8,98.7 128.3,95.4 135.7,97.5 143.2,97.0 150.6,100.9 158.1,131.7 165.5,168.9"/><polyline class="l-acc" points="165.5,168.9 180.4,173.4 195.3,173.4 210.2,173.6 225.1,174.8 240.0,177.1"/><text class="mono t12 muted" x="24" y="254">11-15</text><text class="mono t12 muted" x="240" y="254" text-anchor="end">+5d</text><text class="mono t12 muted" x="24" y="272">hi 65,351 · lo 34,695</text><text class="serif t16 ink w600" x="264" y="24">ETH</text><text class="mono t12 muted" x="264" y="42">close 1,414.43</text><text class="mono t12 acc" x="480" y="42" text-anchor="end">5d −5.5%</text><line class="grid" x1="264" x2="480" y1="236" y2="236"/><line class="grid" x1="405.5" x2="405.5" y1="56" y2="236"/><polygon class="band1" points="405.5,151.9 420.4,132.0 435.3,128.9 450.2,127.5 465.1,127.3 480.0,125.4 480.0,223.6 465.1,216.7 450.2,211.8 435.3,206.0 420.4,196.2 405.5,151.9"/><polygon class="band2" points="405.5,151.9 420.4,149.1 435.3,148.1 450.2,147.4 465.1,148.1 480.0,148.5 480.0,188.2 465.1,184.0 450.2,181.0 435.3,178.8 420.4,174.3 405.5,151.9"/><polyline class="l-ink" points="264.0,68.4 271.4,71.3 278.9,70.5 286.3,79.9 293.8,83.9 301.2,110.5 308.7,98.1 316.1,90.4 323.6,93.1 331.0,99.2 338.5,96.7 345.9,97.3 353.4,102.7 360.8,105.7 368.3,103.9 375.7,102.1 383.2,102.5 390.6,105.7 398.1,112.2 405.5,151.9"/><polyline class="l-acc" points="405.5,151.9 420.4,161.2 435.3,162.2 450.2,163.0 465.1,164.3 480.0,167.2"/><text class="mono t12 muted" x="264" y="254">11-15</text><text class="mono t12 muted" x="480" y="254" text-anchor="end">+5d</text><text class="mono t12 muted" x="264" y="272">hi 1,835 · lo 1,053</text><text class="serif t16 ink w600" x="504" y="24">SOL</text><text class="mono t12 muted" x="504" y="42">close 57.61</text><text class="mono t12 acc" x="720" y="42" text-anchor="end">5d −3.8%</text><line class="grid" x1="504" x2="720" y1="236" y2="236"/><line class="grid" x1="645.5" x2="645.5" y1="56" y2="236"/><polygon class="band1" points="645.5,151.4 660.4,128.9 675.3,126.1 690.2,123.8 705.1,119.9 720.0,116.6 720.0,223.6 705.1,221.0 690.2,220.8 675.3,215.5 660.4,202.7 645.5,151.4"/><polygon class="band2" points="645.5,151.4 660.4,147.6 675.3,147.9 690.2,145.9 705.1,143.3 720.0,141.5 720.0,184.2 705.1,183.3 690.2,184.6 675.3,182.7 660.4,176.1 645.5,151.4"/><polyline class="l-ink" points="504.0,79.8 511.4,85.4 518.9,68.4 526.3,75.7 533.8,78.0 541.2,98.2 548.7,91.4 556.1,89.5 563.6,83.3 571.0,94.4 578.5,90.7 585.9,88.0 593.4,85.1 600.8,90.4 608.3,86.3 615.7,80.8 623.2,81.2 630.6,90.3 638.1,98.8 645.5,151.4"/><polyline class="l-acc" points="645.5,151.4 660.4,161.0 675.3,163.9 690.2,163.8 705.1,161.4 720.0,161.6"/><text class="mono t12 muted" x="504" y="254">11-15</text><text class="mono t12 muted" x="720" y="254" text-anchor="end">+5d</text><text class="mono t12 muted" x="504" y="272">hi 75.19 · lo 42.30</text><text class="serif t16 ink w600" x="744" y="24">HYPE</text><text class="mono t12 muted" x="744" y="42">close 61.58</text><text class="mono t12 acc" x="960" y="42" text-anchor="end">5d +3.5%</text><line class="grid" x1="744" x2="960" y1="236" y2="236"/><line class="grid" x1="885.5" x2="885.5" y1="56" y2="236"/><polygon class="band1" points="885.5,170.5 900.4,118.5 915.3,101.9 930.2,91.6 945.1,81.0 960.0,68.4 960.0,223.6 945.1,220.7 930.2,213.5 915.3,205.5 900.4,195.3 885.5,170.5"/><polygon class="band2" points="885.5,170.5 900.4,141.9 915.3,133.8 930.2,128.7 945.1,123.8 960.0,114.6 960.0,176.8 945.1,178.5 930.2,176.8 915.3,174.2 900.4,171.9 885.5,170.5"/><polyline class="l-ink" points="744.0,95.9 751.4,77.0 758.9,73.9 766.3,109.6 773.8,111.3 781.2,177.6 788.7,174.0 796.1,153.8 803.6,146.3 811.0,190.2 818.5,169.2 825.9,162.8 833.4,148.7 840.8,157.5 848.3,120.7 855.7,96.3 863.2,99.5 870.6,141.0 878.1,128.7 885.5,170.5"/><polyline class="l-acc" points="885.5,170.5 900.4,156.9 915.3,154.1 930.2,153.2 945.1,151.6 960.0,145.8"/><text class="mono t12 muted" x="744" y="254">11-15</text><text class="mono t12 muted" x="960" y="254" text-anchor="end">+5d</text><text class="mono t12 muted" x="744" y="272">hi 70.48 · lo 56.96</text><text class="mono t12 muted" x="24" y="292">Accent: median path. Dark band: 30–70% quantiles. Light band: 10–90%. Grey line: last 20 closes.</text></svg></div>
+<figcaption><b>Figure 2.</b> Zero-shot Chronos-Bolt forecast for the next five daily closes. The model is used as published; it is not fine-tuned on these coins.</figcaption></figure>
+<div class="tw"><table class="num"><thead><tr><th scope="col">Coin</th><th>Close</th><th>LightGBM P(up 5d)</th><th>Chronos 5d median</th><th>AI side</th><th>Herd (persistent tier)</th><th>Signal</th><th>ATR14</th><th>Size for $25 risk</th></tr></thead><tbody><tr><th scope="row">HYPE</th><td>61.58</td><td>0.61</td><td>+3.5%</td><td>long</td><td>no lean (45% long of 65)</td><td class="">stand aside</td><td>9.2%</td><td>$181</td></tr><tr><th scope="row">SOL</th><td>57.61</td><td>0.55</td><td>−3.8%</td><td>no side</td><td>no lean (30% long of 23)</td><td class="">stand aside</td><td>9.2%</td><td>$181</td></tr><tr><th scope="row">BTC</th><td>45,500.00</td><td>0.78</td><td>−3.6%</td><td>no side</td><td>no herd data</td><td class="">no herd data</td><td>8.7%</td><td>$192</td></tr><tr><th scope="row">ETH</th><td>1,414.43</td><td>0.50</td><td>−5.5%</td><td>short</td><td>no herd data</td><td class="">no herd data</td><td>8.0%</td><td>$208</td></tr></tbody></table></div>
+<p class="col" style="font-size:14px;color:var(--muted)">"Size for $25 risk" is the notional that loses $25 at a 1.5 × ATR14 stop. Context, not a model input: ttwatch saw, in the 24 hours to 06 Dec, 02:44 IST, among good and verified wallets, HYPE: 1,692 opens or adds, $177M long vs $334M short; SOL: 796 opens or adds, $24M long vs $113M short.</p>
+</section>
+
+<section>
+<h2>4. Method</h2>
+<figure><div class="scroll"><svg class="q" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 368" width="960" height="368" role="img" aria-labelledby="architecture-title architecture-desc"><title id="architecture-title">AI Quant Herding pipeline</title><desc id="architecture-desc">Daily candles feed a zero-shot Chronos-Bolt forecast and a walk-forward LightGBM model; their joint side must match the top-trader herd lean before backtesting.py simulates the trade.</desc><defs><style>
+.q{--paper:#FAF9F6;--ink:#1B1B1A;--muted:#5E5D58;--soft:#9C9A93;--rule:#DAD7CF;--accent:#1F4E8C}
+@media (prefers-color-scheme:dark){.q{--paper:#141516;--ink:#E9E7E2;--muted:#A6A39C;--soft:#6E6C67;--rule:#2F3134;--accent:#86AEE6}}
+.q .bg{fill:var(--paper)}
+.q .serif{font-family:Newsreader,Georgia,'Times New Roman',serif}
+.q .mono{font-family:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace}
+.q .t12{font-size:12px}.q .t14{font-size:14px}.q .t16{font-size:16px}.q .t26{font-size:26px}.q .t34{font-size:34px}
+.q .ink{fill:var(--ink)}.q .muted{fill:var(--muted)}.q .soft{fill:var(--soft)}.q .acc{fill:var(--accent)}
+.q .grid{stroke:var(--rule);stroke-width:1}
+.q .axis{stroke:var(--muted);stroke-width:1}
+.q .l-acc{stroke:var(--accent);stroke-width:1.8;fill:none;stroke-linejoin:round}
+.q .l-ink{stroke:var(--ink);stroke-width:1.2;fill:none;stroke-linejoin:round}
+.q .l-muted{stroke:var(--muted);stroke-width:1.2;fill:none;stroke-dasharray:5,4}
+.q .l-soft{stroke:var(--soft);stroke-width:1.2;fill:none;stroke-dasharray:2,3}
+.q .band1{fill:var(--soft);opacity:.22}.q .band2{fill:var(--soft);opacity:.38}
+.q .node{fill:var(--paper);stroke:var(--ink);stroke-width:1}
+.q .node-acc{fill:var(--paper);stroke:var(--accent);stroke-width:1.8}
+.q .mask{fill:var(--paper)}
+.q .conn{stroke:var(--muted);stroke-width:1.2;fill:none}
+.q .conn-acc{stroke:var(--accent);stroke-width:1.6;fill:none}
+.q .w600{font-weight:600}.q .w500{font-weight:500}
+</style><marker id="architecture-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9" fill="none" stroke="var(--muted)" stroke-width="1.4"/></marker><marker id="architecture-arra" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9" fill="none" stroke="var(--accent)" stroke-width="1.6"/></marker></defs><rect class="bg" width="960" height="368"/><path class="conn" d="M240,60 H286" marker-end="url(#architecture-arr)"/><path class="conn" d="M240,84 H256 Q264,84 264,92 V172 Q264,180 272,180 H286" marker-end="url(#architecture-arr)"/><path class="conn" d="M132,148 V106" marker-end="url(#architecture-arr)"/><path class="conn" d="M388,104 V146" marker-end="url(#architecture-arr)"/><path class="conn-acc" d="M488,180 H526" marker-end="url(#architecture-arra)"/><path class="conn" d="M240,288 H616 Q624,288 624,280 V214" marker-end="url(#architecture-arr)"/><path class="conn-acc" d="M720,180 H750" marker-end="url(#architecture-arra)"/><path class="conn" d="M844,212 V254" marker-end="url(#architecture-arr)"/><rect class="mask" x="140" y="120" width="96" height="16"/><text class="mono t12 muted" x="144" y="132">CROSS-CHECK</text><rect class="mask" x="396" y="120" width="72" height="16"/><text class="mono t12 muted" x="400" y="132">FEATURES</text><rect class="mask" x="404" y="296" width="80" height="16"/><text class="mono t12 muted" x="408" y="308">HERD LEAN</text><rect class="mask" x="24" y="40" width="216" height="64"/><rect class="node" x="24" y="40" width="216" height="64" rx="4"/><text class="serif t16 w600 ink" x="36" y="66">Daily candles</text><text class="mono t12 muted" x="36" y="86">Binance spot, Hyperliquid</text><rect class="mask" x="24" y="148" width="216" height="64"/><rect class="node" x="24" y="148" width="216" height="64" rx="4"/><text class="serif t16 w600 ink" x="36" y="174">HF cross-check</text><text class="mono t12 muted" x="36" y="194">zongowo111/v2-crypto-ohlcv</text><rect class="mask" x="24" y="256" width="216" height="64"/><rect class="node" x="24" y="256" width="216" height="64" rx="4"/><text class="serif t16 w600 ink" x="36" y="282">Herd lean</text><text class="mono t12 muted" x="36" y="302">herd-of-top-traders, 70/30</text><rect class="mask" x="288" y="40" width="200" height="64"/><rect class="node-acc" x="288" y="40" width="200" height="64" rx="4"/><text class="serif t16 w600 acc" x="300" y="66">Chronos-Bolt</text><text class="mono t12 muted" x="300" y="86">amazon/chronos-bolt-small</text><rect class="mask" x="288" y="148" width="200" height="64"/><rect class="node" x="288" y="148" width="200" height="64" rx="4"/><text class="serif t16 w600 ink" x="300" y="174">LightGBM</text><text class="mono t12 muted" x="300" y="194">walk-forward, embargo 5d</text><rect class="mask" x="528" y="148" width="192" height="64"/><rect class="node-acc" x="528" y="148" width="192" height="64" rx="4"/><text class="serif t16 w600 acc" x="540" y="174">Agreement gate</text><text class="mono t12 muted" x="540" y="194">AI side = herd side</text><rect class="mask" x="752" y="148" width="184" height="64"/><rect class="node" x="752" y="148" width="184" height="64" rx="4"/><text class="serif t16 w600 ink" x="764" y="174">backtesting.py</text><text class="mono t12 muted" x="764" y="194">$25 risk, 1.5 ATR stop</text><rect class="mask" x="752" y="256" width="184" height="64"/><rect class="node" x="752" y="256" width="184" height="64" rx="4"/><text class="serif t16 w600 ink" x="764" y="282">Results and page</text><text class="mono t12 muted" x="764" y="302">OOS vs baselines</text><line class="grid" x1="24" x2="936" y1="336" y2="336"/><text class="mono t12 muted" x="24" y="356">Accent: the two AI-side decisions that must agree. Arrows show data flow at each daily close (00:00 UTC, 05:30 IST).</text></svg></div>
+<figcaption><b>Figure 3.</b> Data flow at each daily close.</figcaption></figure>
+<div class="col">
+<h3>Walk-forward, no lookahead</h3>
+<p>LightGBM is refit 24 times, once per 91-day block from January 2021. Each fit uses only rows whose five-day label was complete before the block began (a five-day embargo). Chronos-Bolt sees only closes up to the decision day. Features are computed from data up to the close; the trade enters at the next open.</p>
+</div>
+<figure><div class="scroll"><svg class="q" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 244" width="960" height="244" role="img" aria-labelledby="walkforward-title walkforward-desc"><title id="walkforward-title">Walk-forward splits</title><desc id="walkforward-desc">Three of the expanding-window folds: each model trains on data whose 5-day label ends before its 91-day test block; the preregistered test period is the herd window.</desc><defs><style>
+.q{--paper:#FAF9F6;--ink:#1B1B1A;--muted:#5E5D58;--soft:#9C9A93;--rule:#DAD7CF;--accent:#1F4E8C}
+@media (prefers-color-scheme:dark){.q{--paper:#141516;--ink:#E9E7E2;--muted:#A6A39C;--soft:#6E6C67;--rule:#2F3134;--accent:#86AEE6}}
+.q .bg{fill:var(--paper)}
+.q .serif{font-family:Newsreader,Georgia,'Times New Roman',serif}
+.q .mono{font-family:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace}
+.q .t12{font-size:12px}.q .t14{font-size:14px}.q .t16{font-size:16px}.q .t26{font-size:26px}.q .t34{font-size:34px}
+.q .ink{fill:var(--ink)}.q .muted{fill:var(--muted)}.q .soft{fill:var(--soft)}.q .acc{fill:var(--accent)}
+.q .grid{stroke:var(--rule);stroke-width:1}
+.q .axis{stroke:var(--muted);stroke-width:1}
+.q .l-acc{stroke:var(--accent);stroke-width:1.8;fill:none;stroke-linejoin:round}
+.q .l-ink{stroke:var(--ink);stroke-width:1.2;fill:none;stroke-linejoin:round}
+.q .l-muted{stroke:var(--muted);stroke-width:1.2;fill:none;stroke-dasharray:5,4}
+.q .l-soft{stroke:var(--soft);stroke-width:1.2;fill:none;stroke-dasharray:2,3}
+.q .band1{fill:var(--soft);opacity:.22}.q .band2{fill:var(--soft);opacity:.38}
+.q .node{fill:var(--paper);stroke:var(--ink);stroke-width:1}
+.q .node-acc{fill:var(--paper);stroke:var(--accent);stroke-width:1.8}
+.q .mask{fill:var(--paper)}
+.q .conn{stroke:var(--muted);stroke-width:1.2;fill:none}
+.q .conn-acc{stroke:var(--accent);stroke-width:1.6;fill:none}
+.q .w600{font-weight:600}.q .w500{font-weight:500}
+</style><marker id="walkforward-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9" fill="none" stroke="var(--muted)" stroke-width="1.4"/></marker><marker id="walkforward-arra" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9" fill="none" stroke="var(--accent)" stroke-width="1.6"/></marker></defs><rect class="bg" width="960" height="244"/><line class="grid" x1="156.3" x2="156.3" y1="24" y2="180"/><text class="mono t12 muted" x="156.3" y="200" text-anchor="middle">2018</text><line class="grid" x1="242.9" x2="242.9" y1="24" y2="180"/><text class="mono t12 muted" x="242.9" y="200" text-anchor="middle">2019</text><line class="grid" x1="329.5" x2="329.5" y1="24" y2="180"/><text class="mono t12 muted" x="329.5" y="200" text-anchor="middle">2020</text><line class="grid" x1="416.4" x2="416.4" y1="24" y2="180"/><text class="mono t12 muted" x="416.4" y="200" text-anchor="middle">2021</text><line class="grid" x1="503.0" x2="503.0" y1="24" y2="180"/><text class="mono t12 muted" x="503.0" y="200" text-anchor="middle">2022</text><line class="grid" x1="589.6" x2="589.6" y1="24" y2="180"/><text class="mono t12 muted" x="589.6" y="200" text-anchor="middle">2023</text><line class="grid" x1="676.2" x2="676.2" y1="24" y2="180"/><text class="mono t12 muted" x="676.2" y="200" text-anchor="middle">2024</text><line class="grid" x1="763.0" x2="763.0" y1="24" y2="180"/><text class="mono t12 muted" x="763.0" y="200" text-anchor="middle">2025</text><line class="grid" x1="849.6" x2="849.6" y1="24" y2="180"/><text class="mono t12 muted" x="849.6" y="200" text-anchor="middle">2026</text><text class="mono t12 muted" x="108" y="45" text-anchor="end">fold 1</text><rect class="band2" x="120.0" y="32" width="294.9" height="16"/><rect fill="var(--ink)" x="416.4" y="32" width="21.4" height="16"/><text class="mono t12 muted" x="108" y="85" text-anchor="end">fold 13</text><rect class="band2" x="120.0" y="72" width="554.0" height="16"/><rect fill="var(--ink)" x="675.5" y="72" width="21.4" height="16"/><text class="mono t12 muted" x="108" y="125" text-anchor="end">fold 24</text><rect class="band2" x="120.0" y="112" width="791.6" height="16"/><rect fill="var(--ink)" x="913.0" y="112" width="21.4" height="16"/><text class="mono t12 muted" x="108" y="165" text-anchor="end">periods</text><rect class="band1" x="416.4" y="152" width="429.9" height="16"/><text class="mono t12 ink" x="424.4" y="164">development (walk-forward, inspected)</text><rect fill="var(--accent)" x="846.3" y="152" width="79.3" height="16"/><text class="mono t12 acc" x="840.3" y="146" text-anchor="end">test, herd window</text><rect class="band2" x="120" y="220" width="24" height="10"/><text class="serif t14 ink" x="152" y="229">training rows (label known before the block)</text><rect fill="var(--ink)" x="480" y="220" width="24" height="10"/><text class="serif t14 ink" x="512" y="229">91-day test block</text></svg></div>
+<figcaption><b>Figure 4.</b> Three of the 24 folds and the two periods. The test window is the whole herd history (HYPE and SOL), locked before the test run.</figcaption></figure>
+<div class="col">
+<p>Forecast skill was thin. Walk-forward AUC for LightGBM was 0.492 in development and 0.519 in the test window; Chronos-Bolt's own P(up) scored 0.504 and 0.504. 0.5 is a coin flip. In development, the AI side alone on all four coins made 877 trades at +0.024 R (N) and 926 at +0.008 R (H), while buy-and-hold rose far more.</p>
+<h3>Rules (fixed in <a href="https://github.com/PrafullJ0shi/ai-quant-herding/blob/main/PREREGISTRATION.md">PREREGISTRATION.md</a>)</h3>
+<ol>
+<li><b>AI side.</b> Long if LightGBM P(up over 5 days) ≥ 0.50 and the Chronos median 5-day return &gt; 0; short if both point down; otherwise none.</li>
+<li><b>Herd side.</b> Long lean if at least 70% of persistent top traders holding the coin are long (3 holders minimum); short lean at 30% or less.</li>
+<li><b>Trade</b> only when both sides agree. Enter at the next daily open, one position per coin.</li>
+<li><b>Risk</b> $25. Stop 1.5 × ATR14. H: half off at +1 ATR, stop to entry, rest at +3 ATR. N: full size to +3 ATR. Exit after five days.</li>
+<li><b>Fees</b> 0.045% per side.</li>
+</ol>
+</div>
+</section>
+
+<section class="col">
+<h2>5. Data</h2>
+<dl class="facts">
+<dt>Requested dataset</dt><dd><code>paperswithbacktest/Cryptocurrencies-Daily-Price</code> on Hugging Face is gated behind a paid Papers With Backtest subscription (HTTP 401 without approval). It was not used and the gate was not bypassed. Its schema (symbol, date, open, high, low, close, volume) is supported: set <code>HF_TOKEN</code> for an approved account and <code>AQH_SOURCE=pwb</code>.</dd>
+<dt>Prices used</dt><dd>Binance spot daily klines for BTC, ETH (2017 on) and SOL (2020 on); Hyperliquid perp daily candles for HYPE (Dec 2024 on).</dd>
+<dt>Second HF dataset</dt><dd><code>zongowo111/v2-crypto-ohlcv-data</code> (MIT, ungated): Binance USDT-M daily bars to March 2026, used as an independent check. Median close gap 0.032% (BTC) and 0.081% (SOL); daily-return correlation ≥ 0.9970.</dd>
+<dt>Herd lean</dt><dd>Persistent-tier long share from <a href="https://github.com/PrafullJ0shi/herd-of-top-traders">herd-of-top-traders</a>, rebuilt point in time each day from the prior 30 days, HYPE and SOL, 18 Dec 2025 to 17 Nov 2026.</dd>
+<dt>Funding, open interest</dt><dd>Binance USDT-M funding (2019 on), Hyperliquid <code>fundingHistory</code> (HYPE), Hyperliquid hourly OI snapshots (Aug 2024 to Jul 2026).</dd>
+</dl>
+</section>
+
+<section class="col">
+<h2>6. Limits</h2>
+<ul>
+<li>The test window is under a year and holds 34 to 35 trades. Wide intervals; a real edge this small could not be seen, and neither could its absence be proved.</li>
+<li>Herd history exists only for HYPE and SOL and only since December 2025, so the herd cannot train the long-history model; it is a gate, and in v2 a short herd-window model.</li>
+<li>Daily bars: the order of stop and target inside one day is unknown, the stop moves to entry only at the close of the T1 day, and trades are held overnight (up to five days), which breaks a no-overnight rule.</li>
+<li>No funding cost, no slippage. Live herd readings come from the live sweep; historical ones from a rebuild with the same definition.</li>
+<li>Chronos-Bolt was published in late 2024; its training corpus may overlap older crypto history, which would flatter development-period numbers, not the test window.</li>
+</ul>
+</section>
+
+<section class="col">
+<h2>7. Credits</h2>
+<ul>
+<li><a href="https://github.com/kernc/backtesting.py">backtesting.py</a> (AGPL-3.0) runs every simulation, via its <code>FractionalBacktest</code>.</li>
+<li><a href="https://huggingface.co/amazon/chronos-bolt-small">amazon/chronos-bolt-small</a> (Apache-2.0) and <a href="https://github.com/amazon-science/chronos-forecasting">chronos-forecasting</a>.</li>
+<li><a href="https://github.com/microsoft/LightGBM">LightGBM</a>, scikit-learn, pandas.</li>
+<li>Own projects reused: <a href="https://github.com/PrafullJ0shi/herd-of-top-traders">herd-of-top-traders</a> (herd lean, herd-window features, OI and liquidation history, ttwatch feed), <a href="https://github.com/PrafullJ0shi/crowd-crack">crowd-crack</a> (crowding score).</li>
+</ul>
+</section>
+
+<footer>Code, data and model: <a href="https://github.com/PrafullJ0shi/ai-quant-herding">github.com/PrafullJ0shi/ai-quant-herding</a> · Paper / untested, not financial advice. Read-only research; it places no orders.</footer>
+</main>
+</body>
+</html>

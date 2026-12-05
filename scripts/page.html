@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Quant Herding: forecast and herd agreement, tested walk-forward</title>
+<meta name="description" content="A daily crypto rule that trades only when a Chronos-Bolt + LightGBM forecast and the Hyperliquid top-trader herd agree. Preregistered, walk-forward, out-of-sample results against buy-and-hold and random direction.">
+<meta name="color-scheme" content="light dark">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#FAF9F6;--ink:#1B1B1A;--muted:#5E5D58;--soft:#9C9A93;--rule:#DAD7CF;--accent:#1F4E8C;
+--serif:Newsreader,Georgia,'Times New Roman',serif;--mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root{--paper:#141516;--ink:#E9E7E2;--muted:#A6A39C;--soft:#6E6C67;--rule:#2F3134;--accent:#86AEE6}}
+*{box-sizing:border-box}
+html{background:var(--paper);color:var(--ink)}
+body{margin:0;font:16px/1.55 var(--serif);font-optical-sizing:auto}
+main{max-width:960px;margin:0 auto;padding:48px 24px 64px}
+.col{max-width:680px}
+header .eyebrow,.eyebrow{font:500 12px/1.4 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 12px}
+h1{font:500 34px/1.15 var(--serif);margin:0 0 16px}
+h2{font:500 26px/1.2 var(--serif);margin:0 0 16px}
+h3{font:600 20px/1.3 var(--serif);margin:32px 0 8px}
+p{margin:0 0 16px}
+section{border-top:1px solid var(--rule);padding-top:32px;margin-top:48px}
+.label{display:inline-block;font:500 12px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--ink);padding:8px 12px;margin:8px 0 24px}
+.abstract{font-size:20px;line-height:1.5}
+.verdict{border-left:3px solid var(--accent);padding:4px 0 4px 16px;margin:24px 0}
+figure{margin:24px 0 32px}
+figure .scroll{overflow-x:auto}
+figure svg{display:block;height:auto;max-width:100%}
+figcaption{font-size:14px;color:var(--muted);max-width:680px;margin-top:8px}
+figcaption b{color:var(--ink);font-weight:600}
+table.num{border-collapse:collapse;width:100%;font-size:14px;margin:16px 0 8px}
+.tw{overflow-x:auto}
+table.num th,table.num td{padding:8px 12px 8px 0;text-align:right;border-bottom:1px solid var(--rule);white-space:nowrap}
+table.num thead th{font:500 12px/1.3 var(--mono);color:var(--muted);text-transform:none;border-bottom:1px solid var(--ink);vertical-align:bottom;white-space:normal}
+table.num th[scope=row],table.num thead th:first-child{text-align:left;font:400 14px/1.4 var(--serif);color:var(--ink)}
+table.num thead th:first-child{font:500 12px/1.3 var(--mono);color:var(--muted)}
+table.num td{font-family:var(--mono);font-size:13px}
+table.num tr.focal th,table.num tr.focal td{color:var(--accent);font-weight:500}
+table.num td.focalc{color:var(--accent);font-weight:500}
+table.num td.plan{text-align:left;color:var(--muted);white-space:normal}
+.ci{color:var(--muted);font-size:12px}
+ul,ol{padding-left:20px;margin:0 0 16px}
+li{margin:0 0 8px}
+code{font:13px var(--mono)}
+a{color:var(--accent);text-underline-offset:2px}
+dl.facts{display:grid;grid-template-columns:200px 1fr;gap:8px 24px;font-size:15px;margin:16px 0}
+dl.facts dt{font:500 12px/1.6 var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+dl.facts dd{margin:0}
+footer{border-top:1px solid var(--rule);margin-top:64px;padding-top:16px;font-size:14px;color:var(--muted)}
+@media (max-width:640px){h1{font-size:26px}.abstract{font-size:16px}dl.facts{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<header class="col">
+<p class="eyebrow">Technical note · daily crypto · built {{BUILT}}</p>
+<h1>AI Quant Herding: trade only when the forecast and the herd agree</h1>
+<span class="label">Paper / untested, not financial advice</span>
+<p class="abstract">A daily long/short rule for HYPE and SOL that opens a trade only when an AI forecast (zero-shot <code>amazon/chronos-bolt-small</code> plus a LightGBM classifier trained walk-forward) and the lean of Hyperliquid's persistent top traders point the same way. Rules were preregistered, the model never sees the day it predicts, and the headline numbers are out of sample.</p>
+<p class="verdict"><b>Result.</b> {{VERDICT}} Over the test window (18 Dec 2025 to 17 Nov 2026) the half-off version made {{H_TR}} trades at {{H_EXP}} R each and ended at {{H_END}}; the full-size version made {{N_TR}} trades at {{N_EXP}} R and ended at {{N_END}}. Buy-and-hold of the same two coins ended at {{BH_END}} (CAGR {{BH_CAGR}}, Sharpe {{BH_SH}}). Against 200 random-direction runs on the same entry days, p = {{H_P}} (H) and {{N_P}} (N).</p>
+</header>
+
+<section>
+<h2>1. Out-of-sample result</h2>
+<figure><div class="scroll">{{EQUITY}}</div>
+<figcaption><b>Figure 1.</b> Equity of a $1,000 account risking $25 per trade, test window only, profit and loss of HYPE and SOL summed. Buy-and-hold puts the whole $1,000 in the two coins, so it carries far more risk than a $25-per-trade rule; it is the benchmark the preregistration named, not a like-for-like risk match.</figcaption></figure>
+<div class="tw">{{RESULTS_TABLE}}</div>
+<p class="col" style="font-size:14px;color:var(--muted)">CAGR and Sharpe from daily equity (√365). Expectancy in R = net P&amp;L ÷ $25, with a 2,000-resample bootstrap interval. Fees 0.045% per side; no funding or slippage. Strategy equity runs to 25 Nov 2026 so trades entered by 17 Nov can exit.</p>
+<div class="col">
+<h3>What the ablations say</h3>
+<p>The herd lean on its own lost money ({{HD_N_TR}} trades, {{HD_N_EXP}} R each, N exits). The AI side on its own was close to flat ({{AI_N_TR}} trades, {{AI_N_EXP}} R). Requiring agreement cut the trade count but did not turn either into an edge. The herd was mostly long in this window, so {{LONG_SHARE}} of AQH trades were longs; so the test is mostly a test of going long HYPE and SOL when the herd was already long.</p>
+<p>Half-off at T1 versus holding full size: on these daily bars the full-size version did slightly better again, as in the earlier daily lab. Daily bars cannot settle this; the engine cannot see the order of moves inside a day.</p>
+</div>
+</section>
+
+<section>
+<h2>2. Adding more data (v2, exploratory)</h2>
+<div class="col">
+<p>After the v1 test, more inputs were added under a second preregistration: Binance and Hyperliquid funding, Hyperliquid open interest, the crowd-crack crowding score, and eight herd-window features (persistent and all-tracked long share, size leans, top-ranked lean, 4-hour herd flow, order-flow imbalance, liquidation skew). <b>The v1 test window had already been seen</b>, so none of this counts as a clean out-of-sample result.</p>
+</div>
+<div class="tw">{{V2_TABLE}}</div>
+<div class="col">{{V2_TEXT}}</div>
+</section>
+
+<section>
+<h2>3. Current state</h2>
+<div class="col"><p>Decisions use the close of {{ASOF}} (00:00 UTC, 05:30 IST the next day). The herd column is the live persistent-tier reading from Herd of Top Traders. BTC and ETH have no herd history, so they get a forecast but no signal.</p></div>
+<figure><div class="scroll">{{FORECAST}}</div>
+<figcaption><b>Figure 2.</b> Zero-shot Chronos-Bolt forecast for the next five daily closes. The model is used as published; it is not fine-tuned on these coins.</figcaption></figure>
+<div class="tw">{{SIGNAL_TABLE}}</div>
+<p class="col" style="font-size:14px;color:var(--muted)">"Size for $25 risk" is the notional that loses $25 at a 1.5 × ATR14 stop. {{TTWATCH}}</p>
+</section>
+
+<section>
+<h2>4. Method</h2>
+<figure><div class="scroll">{{ARCH}}</div>
+<figcaption><b>Figure 3.</b> Data flow at each daily close.</figcaption></figure>
+<div class="col">
+<h3>Walk-forward, no lookahead</h3>
+<p>LightGBM is refit {{FOLDS}} times, once per 91-day block from January 2021. Each fit uses only rows whose five-day label was complete before the block began (a five-day embargo). Chronos-Bolt sees only closes up to the decision day. Features are computed from data up to the close; the trade enters at the next open.</p>
+</div>
+<figure><div class="scroll">{{WF}}</div>
+<figcaption><b>Figure 4.</b> Three of the {{FOLDS}} folds and the two periods. The test window is the whole herd history (HYPE and SOL), locked before the test run.</figcaption></figure>
+<div class="col">
+<p>Forecast skill was thin. Walk-forward AUC for LightGBM was {{AUC_DEV}} in development and {{AUC_TEST}} in the test window; Chronos-Bolt's own P(up) scored {{CAUC_DEV}} and {{CAUC_TEST}}. 0.5 is a coin flip. In development, the AI side alone on all four coins made {{DEV_N_TR}} trades at {{DEV_N_EXP}} R (N) and {{DEV_H_TR}} at {{DEV_H_EXP}} R (H), while buy-and-hold rose far more.</p>
+<h3>Rules (fixed in <a href="https://github.com/PrafullJ0shi/ai-quant-herding/blob/main/PREREGISTRATION.md">PREREGISTRATION.md</a>)</h3>
+<ol>
+<li><b>AI side.</b> Long if LightGBM P(up over 5 days) ≥ 0.50 and the Chronos median 5-day return &gt; 0; short if both point down; otherwise none.</li>
+<li><b>Herd side.</b> Long lean if at least 70% of persistent top traders holding the coin are long (3 holders minimum); short lean at 30% or less.</li>
+<li><b>Trade</b> only when both sides agree. Enter at the next daily open, one position per coin.</li>
+<li><b>Risk</b> $25. Stop 1.5 × ATR14. H: half off at +1 ATR, stop to entry, rest at +3 ATR. N: full size to +3 ATR. Exit after five days.</li>
+<li><b>Fees</b> 0.045% per side.</li>
+</ol>
+</div>
+</section>
+
+<section class="col">
+<h2>5. Data</h2>
+<dl class="facts">
+<dt>Requested dataset</dt><dd><code>paperswithbacktest/Cryptocurrencies-Daily-Price</code> on Hugging Face is gated behind a paid Papers With Backtest subscription (HTTP 401 without approval). It was not used and the gate was not bypassed. Its schema (symbol, date, open, high, low, close, volume) is supported: set <code>HF_TOKEN</code> for an approved account and <code>AQH_SOURCE=pwb</code>.</dd>
+<dt>Prices used</dt><dd>Binance spot daily klines for BTC, ETH (2017 on) and SOL (2020 on); Hyperliquid perp daily candles for HYPE (Dec 2024 on).</dd>
+<dt>Second HF dataset</dt><dd><code>zongowo111/v2-crypto-ohlcv-data</code> (MIT, ungated): Binance USDT-M daily bars to March 2026, used as an independent check. Median close gap {{CC_BTC}}% (BTC) and {{CC_SOL}}% (SOL); daily-return correlation ≥ {{CC_CORR}}.</dd>
+<dt>Herd lean</dt><dd>Persistent-tier long share from <a href="https://github.com/PrafullJ0shi/herd-of-top-traders">herd-of-top-traders</a>, rebuilt point in time each day from the prior 30 days, HYPE and SOL, 18 Dec 2025 to 17 Nov 2026.</dd>
+<dt>Funding, open interest</dt><dd>Binance USDT-M funding (2019 on), Hyperliquid <code>fundingHistory</code> (HYPE), Hyperliquid hourly OI snapshots (Aug 2024 to Jul 2026).</dd>
+</dl>
+</section>
+
+<section class="col">
+<h2>6. Limits</h2>
+<ul>
+<li>The test window is under a year and holds 34 to 35 trades. Wide intervals; a real edge this small could not be seen, and neither could its absence be proved.</li>
+<li>Herd history exists only for HYPE and SOL and only since December 2025, so the herd cannot train the long-history model; it is a gate, and in v2 a short herd-window model.</li>
+<li>Daily bars: the order of stop and target inside one day is unknown, the stop moves to entry only at the close of the T1 day, and trades are held overnight (up to five days), which breaks a no-overnight rule.</li>
+<li>No funding cost, no slippage. Live herd readings come from the live sweep; historical ones from a rebuild with the same definition.</li>
+<li>Chronos-Bolt was published in late 2024; its training corpus may overlap older crypto history, which would flatter development-period numbers, not the test window.</li>
+</ul>
+</section>
+
+<section class="col">
+<h2>7. Credits</h2>
+<ul>
+<li><a href="https://github.com/kernc/backtesting.py">backtesting.py</a> (AGPL-3.0) runs every simulation, via its <code>FractionalBacktest</code>.</li>
+<li><a href="https://huggingface.co/amazon/chronos-bolt-small">amazon/chronos-bolt-small</a> (Apache-2.0) and <a href="https://github.com/amazon-science/chronos-forecasting">chronos-forecasting</a>.</li>
+<li><a href="https://github.com/microsoft/LightGBM">LightGBM</a>, scikit-learn, pandas.</li>
+<li>Own projects reused: <a href="https://github.com/PrafullJ0shi/herd-of-top-traders">herd-of-top-traders</a> (herd lean, herd-window features, OI and liquidation history, ttwatch feed), <a href="https://github.com/PrafullJ0shi/crowd-crack">crowd-crack</a> (crowding score).</li>
+</ul>
+</section>
+
+<footer>Code, data and model: <a href="https://github.com/PrafullJ0shi/ai-quant-herding">github.com/PrafullJ0shi/ai-quant-herding</a> · Paper / untested, not financial advice. Read-only research; it places no orders.</footer>
+</main>
+</body>
+</html>

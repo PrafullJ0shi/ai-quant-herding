@@ -80,8 +80,8 @@ def dt(s):
 
 # ---------------------------------------------------------------------------- equity chart
 def equity_svg(slug="equity"):
-    W, H = 960, 420
-    x0, x1, y0, y1 = 72, 820, 28, 360
+    W, H = 960, 440
+    x0, x1, y0, y1 = 72, 936, 28, 352
     T = R["test"]
     series = [
         ("AQH, half-off (H)", T["H"]["equity"], "l-acc"),
@@ -113,25 +113,13 @@ def equity_svg(slug="equity"):
             o.append(f'<text class="mono t12 muted" x="{xx:.1f}" y="{y1 + 20}" text-anchor="middle">{lab}</text>')
         m = datetime(m.year + (m.month // 12), m.month % 12 + 1, 1)
     o.append(f'<line class="axis" x1="{x0}" x2="{x1}" y1="{Y(1000):.1f}" y2="{Y(1000):.1f}" stroke-dasharray="1,0"/>')
-    ends = []
-    for name, s, cls in series[::-1]:
-        pts = " ".join(f"{X(d):.1f},{Y(v):.1f}" for d, v in s)
+    for name, sr, cls in series[::-1]:
+        pts = " ".join(f"{X(d):.1f},{Y(v):.1f}" for d, v in sr)
         o.append(f'<polyline class="{cls}" points="{pts}"/>')
-        ends.append([name, Y(s[-1][1]), s[-1][1], cls])
-    ends.sort(key=lambda e: e[1])
-    for i in range(1, len(ends)):                       # keep direct labels 16px apart
-        if ends[i][1] - ends[i - 1][1] < 16:
-            ends[i][1] = ends[i - 1][1] + 16
-    for name, yy, val, cls in ends:
-        c = "acc w600" if cls == "l-acc" else "ink" if cls == "l-ink" else "muted"
-        o.append(f'<text class="serif t14 {c}" x="{x1 + 10}" y="{yy + 4:.1f}">{esc(name.split(",")[0] if len(name) > 18 else name)}</text>')
-        o.append(f'<text class="mono t12 muted" x="{x1 + 10}" y="{yy + 18:.1f}">{money(val)}</text>' if False else "")
-    o.append(f'<text class="mono t12 muted" x="{x0}" y="{H - 24}">LEGEND</text>')
-    lx = x0 + 72
-    for name, s, cls in series:
-        o.append(f'<line class="{cls}" x1="{lx}" x2="{lx + 24}" y1="{H - 28}" y2="{H - 28}"/>')
-        o.append(f'<text class="serif t14 ink" x="{lx + 32}" y="{H - 24}">{esc(name)} · {money(s[-1][1])}</text>')
-        lx += 32 + len(name + " · $1,000") * 7.4 + 24
+    for i, (name, sr, cls) in enumerate(series):
+        lx = x0 + (i % 2) * 432; ly = H - 36 + (i // 2) * 22
+        o.append(f'<line class="{cls}" x1="{lx}" x2="{lx + 24}" y1="{ly - 4}" y2="{ly - 4}"/>')
+        o.append(f'<text class="serif t14 ink" x="{lx + 32}" y="{ly}">{esc(name)} · {money(sr[-1][1])}</text>')
     o.append("</svg>")
     return "".join(o)
 
@@ -144,17 +132,18 @@ def fan_svg(slug="forecast"):
     o = [svg_open(slug, W, H, "Chronos-Bolt 5-day forecast per coin", "Last 30 daily closes and the zero-shot Chronos-Bolt quantile forecast for the next five days for BTC, ETH, SOL and HYPE.")]
     for k, c in enumerate(coins):
         n = R["now"][c]
-        hist = n["history"][-30:]
+        hist = n["history"][-20:]
         q = n["quantiles"]["days"]  # [h][9]
         lo = min(min(v for _, v in hist), min(d[0] for d in q)); hi = max(max(v for _, v in hist), max(d[-1] for d in q))
         pad = (hi - lo) * 0.08; lo -= pad; hi += pad
         px0 = 24 + k * (pw + gap); px1 = px0 + pw; py0, py1 = 56, 236
-        nx = len(hist) + len(q)
-        X = lambda i: px0 + i / (nx - 1) * (px1 - px0)
+        nx = len(hist) - 1 + 2 * len(q)
+        X = lambda i: px0 + (i if i < len(hist) else len(hist) - 1 + 2 * (i - len(hist) + 1)) / nx * (px1 - px0)
         Y = lambda v: py1 - (v - lo) / (hi - lo) * (py1 - py0)
         o.append(f'<text class="serif t16 ink w600" x="{px0}" y="24">{c}</text>')
         med = n["chronos_med5"]
-        o.append(f'<text class="mono t12 muted" x="{px0}" y="42">close {n["close"]:,.2f} · 5d median {pct(med, 1, True)}</text>')
+        o.append(f'<text class="mono t12 muted" x="{px0}" y="42">close {n["close"]:,.2f}</text>')
+        o.append(f'<text class="mono t12 acc" x="{px1}" y="42" text-anchor="end">5d {pct(med, 1, True)}</text>')
         o.append(f'<line class="grid" x1="{px0}" x2="{px1}" y1="{py1}" y2="{py1}"/>')
         last_i = len(hist) - 1
         o.append(f'<line class="grid" x1="{X(last_i):.1f}" x2="{X(last_i):.1f}" y1="{py0}" y2="{py1}"/>')
@@ -170,7 +159,7 @@ def fan_svg(slug="forecast"):
         o.append(f'<text class="mono t12 muted" x="{px1}" y="{py1 + 18}" text-anchor="end">+5d</text>')
         o.append(f'<text class="mono t12 muted" x="{px0}" y="{py1 + 36}">hi {hi - pad:,.0f} · lo {lo + pad:,.0f}</text>' if c in ("BTC", "ETH") else
                  f'<text class="mono t12 muted" x="{px0}" y="{py1 + 36}">hi {hi - pad:,.2f} · lo {lo + pad:,.2f}</text>')
-    o.append(f'<text class="mono t12 muted" x="24" y="{H - 8}">Accent: median path. Dark band: 30–70% quantiles. Light band: 10–90%. Grey line: last 30 closes.</text>')
+    o.append(f'<text class="mono t12 muted" x="24" y="{H - 8}">Accent: median path. Dark band: 30–70% quantiles. Light band: 10–90%. Grey line: last 20 closes.</text>')
     o.append("</svg>")
     return "".join(o)
 
@@ -303,6 +292,49 @@ def signal_table():
             '<th>AI side</th><th>Herd (persistent tier)</th><th>Signal</th><th>ATR14</th><th>Size for $25 risk</th></tr></thead><tbody>' + "".join(rows) + "</tbody></table>")
 
 
+V2 = json.loads((ROOT / "results/v2.json").read_text()) if (ROOT / "results/v2.json").exists() else None
+HERD_NOW = json.loads((ROOT / "data/herd/herd_now.json").read_text())
+
+
+def v2_table():
+    if not V2:
+        return ""
+    S = V2["strategies"]; A = V2["auc"]
+    names = [("AQH-M0", "v1 (base + Chronos)", A["M0"]["development"], A["M0"]["test_HYPE_SOL"]),
+             ("AQH-M1", "+ funding", A["M1"]["development"], A["M1"]["test_HYPE_SOL"]),
+             ("AQH-M2", "+ funding + open interest", A["M2"]["development"], A["M2"]["test_HYPE_SOL"]),
+             ("AQH-crowd", "v1 + crowd-crack filter", None, None),
+             ("AQH-v1-subwindow", "v1, Mar to Nov 2026 only", None, A["HW"]["M0_same_rows"]),
+             ("AQH-HW", "herd-window model, Mar to Nov 2026", None, A["HW"]["herd_window_oos"])]
+    rows = []
+    for k, label, ad, at in names:
+        h, n = S[k]["H"]["metrics"], S[k]["N"]["metrics"]
+        rows.append(f'<tr><th scope="row">{label}</th><td>{num(ad, 3) if ad else "—"}</td><td>{num(at, 3) if at else "—"}</td>'
+                    f'<td>{h["trades"]}</td><td>{num(h["expectancy_R"], 2, True)}</td><td>{n["trades"]}</td><td>{num(n["expectancy_R"], 2, True)}</td>'
+                    f'<td>{num(n["random_p"], 2)}</td><td>{"yes" if (h["pass_rule"] or n["pass_rule"]) else "no"}</td></tr>')
+    return ('<table class="num"><thead><tr><th scope="col">Variant</th><th>AUC dev</th><th>AUC test (HYPE, SOL)</th><th>Trades H</th><th>Exp. R, H</th>'
+            '<th>Trades N</th><th>Exp. R, N</th><th>Random p (N)</th><th>Pass rule</th></tr></thead><tbody>' + "".join(rows) + "</tbody></table>")
+
+
+def v2_text():
+    if not V2:
+        return ""
+    hp = V2["helped"]
+    imp = ", ".join(list(V2["hw_importance_top10"])[:4])
+    return (f'<p><b>Which added data helped?</b> Funding: no (development AUC {num(V2["auc"]["M1"]["development"], 3)} vs {num(V2["auc"]["M0"]["development"], 3)}, and lower test expectancy). '
+            f'Open interest: no. Herd-window model: no; its out-of-sample AUC was {num(V2["auc"]["HW"]["herd_window_oos"], 3)}, worse than a coin flip, on about 470 rows (strongest inputs: {imp}). '
+            f'The crowd-crack filter met the preregistered "helped" test, but only by removing one losing trade; it is still negative and not meaningful. '
+            f'ttwatch events cover only 3 to 6 Dec 2026, too short to test, so they appear only as context below.</p>')
+
+
+def ttwatch_text():
+    t = HERD_NOW.get("ttwatch_24h")
+    if not t:
+        return ""
+    parts = [f'{c}: {v["opens_adds_24h"]:,} opens or adds, {money(v["long_usd"] / 1e6)}M long vs {money(v["short_usd"] / 1e6)}M short' for c, v in t["coins"].items()]
+    return f'Context, not a model input: ttwatch saw, in the 24 hours to {t["last_ist"]}, among good and verified wallets, ' + "; ".join(parts) + "."
+
+
 def main():
     figs = {"equity": equity_svg(), "forecast": fan_svg(), "architecture": arch_svg(), "walkforward": wf_svg(), "banner": banner_svg()}
     for k, v in figs.items():
@@ -336,6 +368,7 @@ def main():
         "{{AI_N_TR}}": str(T["N"]["ai_only"]["metrics"]["trades"]), "{{HD_N_TR}}": str(T["N"]["herd_only"]["metrics"]["trades"]),
         "{{LONG_SHARE}}": pct(sum(1 for t in T["H"]["trades"] if t["side"] == 1) / max(1, len(T["H"]["trades"])), 0),
         "{{BH_CAGR}}": pct(bh["cagr"], 0, True),
+        "{{V2_TABLE}}": v2_table(), "{{V2_TEXT}}": v2_text(), "{{TTWATCH}}": esc(ttwatch_text()),
     }
     for k, v in rep.items():
         tmpl = tmpl.replace(k, v)
